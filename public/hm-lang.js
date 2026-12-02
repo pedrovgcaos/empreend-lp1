@@ -117,7 +117,8 @@ function hmWords(){
 }
 // O site é Next.js: traduzir antes do React hidratar faz o React redesenhar a página
 // (erro 418) e apagar o seletor. Em inglês, o motor só roda depois da hidratação, com
-// a página oculta até lá; em português ele roda na hora, como nos outros sites.
+// a página oculta até lá. Em português também espera, porque o seletor entra no
+// cabeçalho do React (data-hm-lang-slot) e não pode estar lá durante a hidratação.
 const hmEngine=()=>/* House Media · PT/EN switch for a site written in Portuguese.
    window.HM_LANG_EN maps each Portuguese text to its English text, and
    window.HM_LANG_EN_RULES holds [pattern, replacement] pairs for text that
@@ -181,7 +182,10 @@ function translate(node){
  }
 }
 
-// The switch: PT | EN, bottom left.
+// The switch: PT | EN at the top of the site. Inside the element marked
+// data-hm-lang-slot (in the site header), it takes the header's text color;
+// without one, or while that element is hidden (a closed mobile menu), it
+// floats at the top right.
 function addSwitch(){
  if(document.getElementById('hmLangSwitch')||!document.body)return;
  const box=document.createElement('div');
@@ -196,13 +200,27 @@ function addSwitch(){
    const u=new URL(location.href);u.searchParams.set('lang',b.dataset.l);location.href=u.href;
   });
  });
- document.body.appendChild(box);
+ place(box);
+ // A header drawn by the site's own script appears later.
+ addEventListener('resize',()=>place(box),{passive:true});
+ addEventListener('load',()=>place(box),{once:true});
+}
+function place(box){
+ const slot=document.querySelector('[data-hm-lang-slot]');
+ if(slot&&box.parentNode!==slot){slot.appendChild(box);}
+ const inline=!!slot&&slot.getClientRects().length>0&&getComputedStyle(slot).visibility!=='hidden';
+ if(!inline&&box.parentNode!==document.body)document.body.appendChild(box);
+ box.classList.toggle('hm-lang-inline',inline);
 }
 const css=document.createElement('style');
-css.textContent='#hmLangSwitch{position:fixed;left:14px;bottom:14px;z-index:2147483000;display:flex;gap:2px;padding:3px;border-radius:999px;background:rgba(15,15,20,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 18px rgba(0,0,0,.25);font:600 12px/1 system-ui,-apple-system,"Segoe UI",sans-serif}'+
+css.textContent='#hmLangSwitch{position:fixed;right:14px;top:14px;z-index:2147483000;display:flex;gap:2px;padding:3px;border-radius:999px;background:rgba(15,15,20,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 18px rgba(0,0,0,.25);font:600 12px/1 system-ui,-apple-system,"Segoe UI",sans-serif}'+
  '#hmLangSwitch button{all:unset;cursor:pointer;padding:7px 10px;border-radius:999px;color:#ddd;letter-spacing:.04em}'+
  '#hmLangSwitch button[aria-pressed="true"]{background:#fff;color:#111}'+
  '#hmLangSwitch button:focus-visible{outline:2px solid #fff;outline-offset:2px}'+
+ '#hmLangSwitch.hm-lang-inline{font-family:inherit;position:static;z-index:auto;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;border:1px solid color-mix(in srgb,currentColor 35%,transparent);flex:none;align-self:center}'+
+ '#hmLangSwitch.hm-lang-inline button{color:inherit;opacity:.6;padding:6px 9px}'+
+ '#hmLangSwitch.hm-lang-inline button[aria-pressed="true"]{background:color-mix(in srgb,currentColor 16%,transparent);color:inherit;opacity:1}'+
+ '#hmLangSwitch.hm-lang-inline button:focus-visible{outline-color:currentColor}'+
  '@media print{#hmLangSwitch{display:none}}'+
  // The page is hidden for an instant so Portuguese does not flash first.
  'html.hm-lang-pending body{opacity:0!important}';
@@ -243,11 +261,12 @@ if(document.readyState==='loading'){
  if(/^\/(admin|preview)(\/|$)/.test(location.pathname))return;
  const q=new URLSearchParams(location.search).get('lang');let en=q==='en';
  if(q!=='pt'&&!en){try{en=localStorage.getItem('hm-lang')==='en';}catch{}}
- if(!en){hmEngine();return;}
- const css=document.createElement('style');css.textContent='html.hm-lang-wait body{opacity:0!important}';
- (document.head||document.documentElement).appendChild(css);document.documentElement.classList.add('hm-lang-wait');
+ if(en){
+  const css=document.createElement('style');css.textContent='html.hm-lang-wait body{opacity:0!important}';
+  (document.head||document.documentElement).appendChild(css);document.documentElement.classList.add('hm-lang-wait');
+ }
  const t0=Date.now();
  const hydrated=()=>{const el=document.querySelector('body footer')||document.querySelector('body main');return !!el&&Object.keys(el).some(k=>k.startsWith('__reactFiber'));};
- const go=()=>{hmEngine();hmWords();document.documentElement.classList.remove('hm-lang-wait');};
+ const go=()=>{hmEngine();if(en)hmWords();document.documentElement.classList.remove('hm-lang-wait');};
  (function wait(){if(document.readyState!=='loading'&&(hydrated()||Date.now()-t0>4000))requestAnimationFrame(()=>setTimeout(go,0));else setTimeout(wait,30);})();
 })();

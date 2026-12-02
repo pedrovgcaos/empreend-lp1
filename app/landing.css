@@ -346,6 +346,12 @@
   display: block;
 }
 
+/* Seletor PT | EN (public/hm-lang.js), junto do botão da direita */
+.hdr__idioma {
+  display: flex;
+  margin-left: auto;
+}
+
 .hdr__logo {
   height: 36px;
   width: auto;

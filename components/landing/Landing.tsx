@@ -60,6 +60,8 @@ export function Landing({ content, preview }: { content: PublicContent; preview?
           <a href="#" className="hdr__brand" aria-label={header.logo.alt || "Início"}>
             <Logo img={header.logo} className="hdr__logo" />
           </a>
+          {/* Seletor PT | EN (public/hm-lang.js) */}
+          <span className="hdr__idioma" data-hm-lang-slot="" />
           <Cta link={header.cta} section="cabecalho" className="hdr__cta" variant="light" />
         </div>
       </header>
