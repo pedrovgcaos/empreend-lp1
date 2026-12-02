@@ -106,25 +106,19 @@ window.HM_LANG_EN_RULES=[
  [/^(\d{1,3}),(\d{2})$/,'$1.$2']
 ];
 // Títulos quebrados palavra por palavra (<Words>): o título inteiro vai para o inglês com a mesma estrutura.
-(()=>{
- const norm=s=>String(s).replace(/\s+/g,' ').trim();
- const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
- function words(scope){
-  const seen=new Set();
-  (scope.querySelectorAll?scope.querySelectorAll('.w'):[]).forEach(w=>{
-   const el=w.parentElement;if(!el||seen.has(el))return;seen.add(el);
-   const en=window.HM_LANG_EN[norm(el.textContent)];if(!en)return;
-   el.innerHTML=en.split(' ').map((t,i)=>'<span class="w"><span style="--i:'+i+'">'+esc(t)+'</span></span> ').join('');
-  });
- }
- let on=false;try{on=new URLSearchParams(location.search).get('lang')==='en'||(localStorage.getItem('hm-lang')==='en'&&new URLSearchParams(location.search).get('lang')!=='pt');}catch{}
- if(!on)return;
- const go=()=>{if(document.readyState==='loading')return;words(document);new MutationObserver(()=>words(document.body)).observe(document.documentElement,{childList:true,subtree:true});};
- if(document.readyState==='loading')document.addEventListener('readystatechange',go,{once:true});else go();
-})();
-// O painel (/admin) e a pré-visualização ficam fora.
-if(!/^\/(admin|preview)(\/|$)/.test(location.pathname))
-/* House Media · PT/EN switch for a site written in Portuguese.
+function hmWords(){
+ const norm=s=>String(s).replace(/\s+/g,' ').trim(),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ const run=()=>{const seen=new Set();document.querySelectorAll('.w').forEach(w=>{
+  const el=w.parentElement;if(!el||seen.has(el))return;seen.add(el);
+  const en=window.HM_LANG_EN[norm(el.textContent)];if(!en)return;
+  el.innerHTML=en.split(' ').map((t,i)=>'<span class="w"><span style="--i:'+i+'">'+esc(t)+'</span></span> ').join('');
+ });};
+ run();new MutationObserver(run).observe(document.body,{childList:true,subtree:true});
+}
+// O site é Next.js: traduzir antes do React hidratar faz o React redesenhar a página
+// (erro 418) e apagar o seletor. Em inglês, o motor só roda depois da hidratação, com
+// a página oculta até lá; em português ele roda na hora, como nos outros sites.
+const hmEngine=()=>/* House Media · PT/EN switch for a site written in Portuguese.
    window.HM_LANG_EN maps each Portuguese text to its English text, and
    window.HM_LANG_EN_RULES holds [pattern, replacement] pairs for text that
    carries a name, a price or a count. An element with data-en-html (or
@@ -244,4 +238,16 @@ if(document.readyState==='loading'){
  document.addEventListener('readystatechange',()=>{if(document.readyState!=='loading')start();});
  document.addEventListener('DOMContentLoaded',start,{once:true});
 }else start();
+})();
+(()=>{
+ if(/^\/(admin|preview)(\/|$)/.test(location.pathname))return;
+ const q=new URLSearchParams(location.search).get('lang');let en=q==='en';
+ if(q!=='pt'&&!en){try{en=localStorage.getItem('hm-lang')==='en';}catch{}}
+ if(!en){hmEngine();return;}
+ const css=document.createElement('style');css.textContent='html.hm-lang-wait body{opacity:0!important}';
+ (document.head||document.documentElement).appendChild(css);document.documentElement.classList.add('hm-lang-wait');
+ const t0=Date.now();
+ const hydrated=()=>{const el=document.querySelector('body footer')||document.querySelector('body main');return !!el&&Object.keys(el).some(k=>k.startsWith('__reactFiber'));};
+ const go=()=>{hmEngine();hmWords();document.documentElement.classList.remove('hm-lang-wait');};
+ (function wait(){if(document.readyState!=='loading'&&(hydrated()||Date.now()-t0>4000))requestAnimationFrame(()=>setTimeout(go,0));else setTimeout(wait,30);})();
 })();
